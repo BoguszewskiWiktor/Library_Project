@@ -7,6 +7,9 @@ PostgreSQL.
 
 **Current version: v0.5** (console app with PostgreSQL persistence, late fees, unit and integration tests)
 
+**In progress: v0.6** - several copies of one book (branch `feature/book-copies`, see
+[Version 0.6: book copies (in progress)](#version-06-book-copies-in-progress))
+
 ## Tech stack
 
 - Java 21
@@ -184,6 +187,46 @@ mvn verify
 
 Both commands require JDK 21.
 
+## Version 0.6: book copies (in progress)
+
+This section describes the planned change. The sections above describe the
+current state (v0.5) and will be updated when v0.6 is finished.
+
+A title can have several physical copies, and each copy is borrowed separately.
+
+Planned rules:
+
+- A book (identified by ISBN) describes a title. A copy describes one physical
+  item of that title.
+- Each copy has its own id made of the ISBN and a number, for example `111-1`,
+  `111-2`. The application assigns the numbers.
+- A book is created with at least one copy. More copies can be added later.
+- A loan refers to a copy, not to a book.
+- A book is available when at least one of its copies has no active loan.
+  Borrowing picks the first free copy automatically.
+- A copy can have at most one active loan.
+- A book can have several active loans at the same time (one per copy).
+- A member can borrow several copies of the same title; the limit of 5 active
+  loans still applies to all loans together.
+- A book is returned by the copy id.
+- Late fees and the loan period do not change.
+
+Planned changes:
+
+- New model class `BookCopy` and exception `CopyNotFoundException`.
+- New `CopyRepository` (in-memory and JDBC); `LoanRepository` finds an active
+  loan by copy id instead of ISBN.
+- New table `book_copies`. In `loans`, the column `copy_id` replaces `isbn`,
+  and the partial unique index applies to `copy_id`.
+- Existing data is migrated: every existing book gets one copy (`<isbn>-1`) and
+  every existing loan points to it.
+- Console menu: adding a book asks for the number of copies, listings show free
+  and total copies, returning asks for the copy id, plus new options for adding
+  copies and showing the copies of a book.
+
+Known limitation: adding a book with several copies and borrowing the last copy
+by two users at once need transactions, which are planned for a later version.
+
 ## Roadmap
 
 - [x] v0.1 - console application with in-memory storage, manual test scenarios
@@ -191,5 +234,11 @@ Both commands require JDK 21.
 - [x] v0.3 - PostgreSQL persistence with JDBC
 - [x] v0.4 - integration tests for the JDBC repositories
 - [x] v0.5 - late fees
-- [ ] Next: book copies (several copies of one book can be borrowed)
-- [ ] Later: Spring, logging, additional test libraries
+- [ ] v0.6 - book copies (in progress)
+- [ ] v0.7 - JDBC transactions
+- [ ] v0.8 - streams in search and reports
+- [ ] v0.9 - copy status, withdrawing and removing copies
+- [ ] v0.10 - reservations
+- [ ] v0.11 - stored late fees and payments
+- [ ] v0.12 - roles (librarian and reader)
+- [ ] Later: Spring Boot, logging, additional test libraries
