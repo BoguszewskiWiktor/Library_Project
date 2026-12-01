@@ -27,6 +27,7 @@ public class TestDatabase {
         try (Connection connection = connectionFactory.getConnection();
              Statement statement = connection.createStatement()) {
             statement.executeUpdate("DELETE FROM loans");
+            statement.executeUpdate("DELETE FROM book_copies");
             statement.executeUpdate("DELETE FROM members");
             statement.executeUpdate("DELETE FROM books");
         } catch (SQLException e) {
