@@ -11,3 +11,20 @@ INSERT INTO book_copies (id, isbn)
 SELECT isbn || '-1', isbn
 FROM books;
 
+ALTER TABLE loans
+ADD COLUMN copy_id VARCHAR(255) REFERENCES book_copies(id);
+
+UPDATE loans
+SET copy_id = isbn || '-1';
+
+ALTER TABLE loans
+ALTER COLUMN copy_id SET NOT NULL;
+
+CREATE UNIQUE INDEX idx_loans_active_copy
+ON loans (copy_id)
+WHERE return_date IS NULL;
+
+DROP INDEX one_active_loan_per_book;
+
+ALTER TABLE loans
+DROP COLUMN isbn;
