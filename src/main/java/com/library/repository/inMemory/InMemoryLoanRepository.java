@@ -25,7 +25,7 @@ public class InMemoryLoanRepository implements LoanRepository {
     public Optional<Loan> findActiveByIsbn(String isbn) {
 
         for (Loan loan : loans) {
-            if (loan.isActive() && loan.getIsbn().equals(isbn)) {
+            if (loan.isActive() && loan.getCopyId().equals(isbn)) {
                 return Optional.of(loan);
             }
         }

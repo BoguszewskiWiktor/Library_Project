@@ -188,7 +188,7 @@ public class ConsoleUI {
 
     private String formatLoan(Loan loan) {
         String text = String.format("%s, ISBN: %s, MemberID: %s, Loan Date: %s, Due Date: %s",
-                libraryService.findBook(loan.getIsbn()).title(), loan.getIsbn(),
+                libraryService.findBook(loan.getCopyId()).title(), loan.getCopyId(),
                 loan.getMemberId(), loan.getLoanDate(), loan.getDueDate());
 
         if (loan.getReturnDate() != null) {

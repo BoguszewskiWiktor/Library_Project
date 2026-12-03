@@ -55,7 +55,7 @@ public class JdbcLoanRepositoryIT {
     void save_whenLoanIsActive_storesItWithoutReturnDate() {
         loanRepository.save(loan1);
 
-        assertEquals(Optional.of(loan1), loanRepository.findActiveByIsbn(loan1.getIsbn()));
+        assertEquals(Optional.of(loan1), loanRepository.findActiveByIsbn(loan1.getCopyId()));
     }
 
     @Test

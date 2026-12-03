@@ -8,14 +8,14 @@ import java.util.Objects;
 
 public class Loan {
 
-    private final String isbn;
+    private final String copyId;
     private final String memberId;
     private final LocalDate loanDate;
     private final LocalDate dueDate;
     private LocalDate returnDate;
 
-    public Loan(String isbn, String memberId, LocalDate loanDate, LocalDate dueDate) {
-        this.isbn = Validation.requireNotBlank(isbn, "isbn");
+    public Loan(String copyId, String memberId, LocalDate loanDate, LocalDate dueDate) {
+        this.copyId = Validation.requireNotBlank(copyId, "copyId");
         this.memberId = Validation.requireNotBlank(memberId,  "memberId");
         this.loanDate = Validation.requireNotNull(loanDate, "loanDate");
         this.dueDate = Validation.requireNotNull(dueDate,  "dueDate");
@@ -43,8 +43,8 @@ public class Loan {
 
     }
 
-    public String getIsbn() {
-        return isbn;
+    public String getCopyId() {
+        return copyId;
     }
 
     public String getMemberId() {
@@ -83,7 +83,7 @@ public class Loan {
     @Override
     public String toString() {
         return "Loan{" +
-                "isbn='" + isbn + '\'' +
+                "copyId='" + copyId + '\'' +
                 ", memberId='" + memberId + '\'' +
                 ", loanDate=" + loanDate +
                 ", dueDate=" + dueDate +
@@ -95,11 +95,15 @@ public class Loan {
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         Loan loan = (Loan) o;
-        return Objects.equals(isbn, loan.isbn) && Objects.equals(memberId, loan.memberId) && Objects.equals(loanDate, loan.loanDate) && Objects.equals(dueDate, loan.dueDate) && Objects.equals(returnDate, loan.returnDate);
+        return Objects.equals(copyId, loan.copyId)
+                && Objects.equals(memberId, loan.memberId)
+                && Objects.equals(loanDate, loan.loanDate)
+                && Objects.equals(dueDate, loan.dueDate)
+                && Objects.equals(returnDate, loan.returnDate);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(isbn, memberId, loanDate, dueDate, returnDate);
+        return Objects.hash(copyId, memberId, loanDate, dueDate, returnDate);
     }
 }

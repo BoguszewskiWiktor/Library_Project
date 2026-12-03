@@ -186,7 +186,7 @@ public class LibraryServiceTest {
 
         Loan loan = libraryService.borrowBook("111", "A-1");
 
-        assertEquals("111", loan.getIsbn());
+        assertEquals("111", loan.getCopyId());
         assertEquals("A-1", loan.getMemberId());
         assertEquals(LocalDate.now(), loan.getLoanDate());
         assertEquals(LocalDate.now().plusDays(14), loan.getDueDate());
@@ -251,7 +251,7 @@ public class LibraryServiceTest {
 
         Loan loan = libraryService.borrowBook("555", "A-1");
 
-        assertEquals("555", loan.getIsbn());
+        assertEquals("555", loan.getCopyId());
         assertEquals("A-1", loan.getMemberId());
         assertEquals(LocalDate.now(), loan.getLoanDate());
         assertEquals(LocalDate.now().plusDays(14), loan.getDueDate());
@@ -276,7 +276,7 @@ public class LibraryServiceTest {
 
         Loan loan = libraryService.borrowBook("666", "A-2");
 
-        assertEquals("666", loan.getIsbn());
+        assertEquals("666", loan.getCopyId());
         assertEquals("A-2", loan.getMemberId());
         assertEquals(LocalDate.now(), loan.getLoanDate());
         assertEquals(LocalDate.now().plusDays(14), loan.getDueDate());
@@ -292,7 +292,7 @@ public class LibraryServiceTest {
 
         Loan loan = libraryService.borrowBook("111", "A-1");
 
-        assertEquals("111", loan.getIsbn());
+        assertEquals("111", loan.getCopyId());
         assertEquals("A-1", loan.getMemberId());
         assertEquals(LocalDate.now(), loan.getLoanDate());
         assertEquals(LocalDate.now().plusDays(14), loan.getDueDate());

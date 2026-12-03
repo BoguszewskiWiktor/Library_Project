@@ -25,7 +25,7 @@ public class JdbcLoanRepository implements LoanRepository {
         String query = "INSERT INTO loans (isbn, member_id, loan_date, due_date, return_date) VALUES (?, ?, ?, ?, ?)";
         try (Connection connection = connectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(query)) {
-            statement.setString(1, loan.getIsbn());
+            statement.setString(1, loan.getCopyId());
             statement.setString(2, loan.getMemberId());
             statement.setDate(3, Date.valueOf(loan.getLoanDate()));
             statement.setDate(4, Date.valueOf(loan.getDueDate()));
@@ -40,7 +40,7 @@ public class JdbcLoanRepository implements LoanRepository {
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new StorageException(
-                    "Cannot save loan for book " + loan.getIsbn() + " and member " + loan.getMemberId(), e);
+                    "Cannot save loan for book " + loan.getCopyId() + " and member " + loan.getMemberId(), e);
         }
     }
 
@@ -55,13 +55,13 @@ public class JdbcLoanRepository implements LoanRepository {
              PreparedStatement statement = connection.prepareStatement(query)) {
 
             statement.setDate(1, Date.valueOf(loan.getReturnDate()));
-            statement.setString(2, loan.getIsbn());
+            statement.setString(2, loan.getCopyId());
             int updated = statement.executeUpdate();
             if (updated == 0) {
-                throw new LoanNotFoundException("No active loan for book " + loan.getIsbn());
+                throw new LoanNotFoundException("No active loan for book " + loan.getCopyId());
             }
         } catch (SQLException e) {
-            throw new StorageException("Cannot update loan for book " + loan.getIsbn(), e);
+            throw new StorageException("Cannot update loan for book " + loan.getCopyId(), e);
         }
     }
 
