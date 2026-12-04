@@ -3,8 +3,10 @@ package com.library.repository.jdbc;
 import com.library.exception.LoanNotFoundException;
 import com.library.exception.StorageException;
 import com.library.model.Book;
+import com.library.model.BookCopy;
 import com.library.model.Loan;
 import com.library.model.Member;
+import com.library.repository.CopyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -22,13 +24,14 @@ public class JdbcLoanRepositoryIT {
     private static final LocalDate DUE_DATE = LocalDate.of(2000, 1, 24);
     private static final LocalDate RETURN_DATE = LocalDate.of(2000, 1, 22);
 
-    private final Loan loan1 = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
-    private final Loan loan2 = new Loan("222", "A-2", LOAN_DATE, DUE_DATE);
+    private final Loan loan1 = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+    private final Loan loan2 = new Loan("222-1", "A-2", LOAN_DATE, DUE_DATE);
 
     @BeforeEach
     void setUp() {
         testDatabase.cleanDatabase();
         loanRepository = new JdbcLoanRepository(testDatabase.connectionFactory());
+        CopyRepository copyRepository = new JdbcCopyRepository(testDatabase.connectionFactory());
 
         JdbcMemberRepository memberRepository = new JdbcMemberRepository(testDatabase.connectionFactory());
         JdbcBookRepository bookRepository = new JdbcBookRepository(testDatabase.connectionFactory());
@@ -43,90 +46,124 @@ public class JdbcLoanRepositoryIT {
         Member member1 = new Member("A-1", "Jan", "Kowalski", "kowalski@gmail.com");
         Member member2 = new Member("A-2", "Krzysztof", "Żółć", "zolc@gmail.com");
 
+        BookCopy copy1 = new BookCopy("111-1", "111");
+        BookCopy copy2 = new BookCopy("111-2", "111");
+        BookCopy copy3 = new BookCopy("222-1", "222");
+
         bookRepository.save(book);
         bookRepository.save(book2);
         bookRepository.save(polishBook);
 
         memberRepository.save(member1);
         memberRepository.save(member2);
+
+        copyRepository.save(copy1);
+        copyRepository.save(copy2);
+        copyRepository.save(copy3);
     }
 
     @Test
     void save_whenLoanIsActive_storesItWithoutReturnDate() {
         loanRepository.save(loan1);
 
-        assertEquals(Optional.of(loan1), loanRepository.findActiveByIsbn(loan1.getCopyId()));
+        assertEquals(Optional.of(loan1), loanRepository.findActiveByCopyId(loan1.getCopyId()));
     }
 
     @Test
     void save_whenLoanIsReturned_storesReturnDate() {
-        Loan returnedLoan = returnedLoan("111", "A-1");
+        Loan returnedLoan = returnedLoan("111-1", "A-1");
         loanRepository.save(returnedLoan);
 
         assertEquals(List.of(returnedLoan), loanRepository.findAllByMemberId("A-1"));
     }
 
     @Test
-    void save_whenBookDoesNotExist_throwsStorageException() {
-        assertThrows(StorageException.class,
-                () -> loanRepository.save(new Loan("555", "A-1", LOAN_DATE, DUE_DATE)));
-    }
-
-    @Test
     void save_whenMemberDoesNotExist_throwsStorageException() {
         assertThrows(StorageException.class,
-                () -> loanRepository.save(new Loan("111", "A-5", LOAN_DATE, DUE_DATE)));
+                () -> loanRepository.save(new Loan("111-1", "A-5", LOAN_DATE, DUE_DATE)));
     }
 
     @Test
-    void save_whenBookAlreadyHasActiveLoan_throwsStorageException() {
-        loanRepository.save(loan2);
-        Loan other = new Loan("222", "A-1",
+    void save_whenCopyHasOnlyReturnedLoan_allowsNewActiveLoan() {
+        Loan returned = returnedLoan("222-1", "A-2");
+        Loan again = new Loan("222-1", "A-2",
                 LOAN_DATE.plusDays(30), DUE_DATE.plusDays(30));
 
-        assertThrows(StorageException.class, () -> loanRepository.save(other));
-        assertEquals(Optional.of(loan2), loanRepository.findActiveByIsbn("222"));
-    }
-
-    @Test
-    void save_whenBookHasReturnedAndNewLoan_storesBoth() {
-        Loan returned = returnedLoan("222", "A-2");
-        Loan again = new Loan("222", "A-2",
-                LOAN_DATE.plusDays(30), DUE_DATE.plusDays(30));
-
-        loanRepository.save(again);
         loanRepository.save(returned);
+        loanRepository.save(again);
 
-        assertEquals(Optional.of(again), loanRepository.findActiveByIsbn("222"));
+        assertEquals(Optional.of(again), loanRepository.findActiveByCopyId("222-1"));
         assertEquals(List.of(returned, again), loanRepository.findAllByMemberId("A-2"));
     }
 
     @Test
-    void findActiveByIsbn_whenActiveLoanExists_returnsIt() {
-        loanRepository.save(loan1);
+    void save_whenCopyDoesNotExist_throwsStorageException() {
+        Loan notExistingBookCopy = new Loan("999-1", "A-1", LOAN_DATE, DUE_DATE);
 
-        assertEquals(Optional.of(loan1), loanRepository.findActiveByIsbn("111"));
+        assertThrows(StorageException.class, () -> loanRepository.save(notExistingBookCopy));
     }
 
     @Test
-    void findActiveByIsbn_whenLoanReturned_returnsEmptyOptional() {
-        Loan returned = returnedLoan("222", "A-2");
+    void save_whenCopyAlreadyHasActiveLoan_throwsStorageException() {
+        loanRepository.save(loan1);
+
+        assertThrows(StorageException.class, () -> loanRepository.save(loan1));
+        assertEquals(Optional.of(loan1), loanRepository.findActiveByCopyId("111-1"));
+    }
+
+    @Test
+    void save_whenTwoCopiesOfSameBookAreBorrowed_storesBothLoans() {
+        Loan secondCopyLoan = new Loan("111-2", "A-2", LOAN_DATE, DUE_DATE);
+        loanRepository.save(loan1);
+        loanRepository.save(secondCopyLoan);
+
+        assertEquals(List.of(loan1), loanRepository.findAllByMemberId("A-1"));
+        assertEquals(List.of(secondCopyLoan), loanRepository.findAllByMemberId("A-2"));
+    }
+
+    @Test
+    void findActiveByCopyId_whenActiveLoanExists_returnsIt() {
+        loanRepository.save(loan1);
+
+        assertEquals(Optional.of(loan1), loanRepository.findActiveByCopyId("111-1"));
+    }
+
+    @Test
+    void findActiveByCopyId_whenLoanReturned_returnsEmptyOptional() {
+        Loan returned = returnedLoan("222-1", "A-2");
         loanRepository.save(returned);
 
-        assertEquals(Optional.empty(), loanRepository.findActiveByIsbn("222"));
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("222-1"));
     }
 
     @Test
-    void findActiveByIsbn_whenIsbnUnknown_returnsEmptyOptional() {
+    void findActiveByCopyId_whenOtherCopyOfSameBookIsBorrowed_returnsEmptyOptional() {
         loanRepository.save(loan1);
 
-        assertEquals(Optional.empty(), loanRepository.findActiveByIsbn("222"));
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("111-2"));
+    }
+
+    @Test
+    void findActiveByCopyId_whenTwoCopiesAreBorrowed_returnsLoanOfGivenCopy() {
+        loanRepository.save(loan1);
+        Loan secondCopyLoan = new Loan("111-2", "A-2", LOAN_DATE, DUE_DATE);
+        loanRepository.save(secondCopyLoan);
+
+        assertEquals(Optional.of(loan1), loanRepository.findActiveByCopyId("111-1"));
+        assertEquals(Optional.of(secondCopyLoan), loanRepository.findActiveByCopyId("111-2"));
+    }
+
+    @Test
+    void findActiveByCopyId_whenCopyIdUnknown_returnsEmptyOptional() {
+        loanRepository.save(loan1);
+
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("999-1"));
     }
 
     @Test
     void findActiveByMemberId_whenMemberHasActiveAndReturnedLoans_returnsOnlyActive() {
         loanRepository.save(loan1);
-        Loan returned = returnedLoan("222", "A-1");
+        Loan returned = returnedLoan("222-1", "A-1");
         loanRepository.save(returned);
         loanRepository.save(loan2);
 
@@ -136,7 +173,7 @@ public class JdbcLoanRepositoryIT {
     @Test
     void findAllByMemberId_whenMemberHasActiveAndReturnedLoans_returnsAllHisLoans() {
         loanRepository.save(loan1);
-        Loan returned = returnedLoan("222", "A-1");
+        Loan returned = returnedLoan("222-1", "A-1");
         loanRepository.save(returned);
         loanRepository.save(loan2);
 
@@ -152,7 +189,7 @@ public class JdbcLoanRepositoryIT {
     void findAllActive_whenSomeLoansReturned_returnsOnlyActiveOnes() {
         loanRepository.save(loan2);
 
-        Loan returned = returnedLoan("111", "A-1");
+        Loan returned = returnedLoan("111-1", "A-1");
         loanRepository.save(returned);
 
         assertEquals(List.of(loan2), loanRepository.findAllActive());
@@ -172,17 +209,26 @@ public class JdbcLoanRepositoryIT {
     }
 
     @Test
+    void findAllActive_whenTwoCopiesOfSameBookAreBorrowed_returnsBoth() {
+        loanRepository.save(loan1);
+        Loan secondCopyLoan = new Loan("111-2", "A-2", LOAN_DATE, DUE_DATE);
+        loanRepository.save(secondCopyLoan);
+
+        assertEquals(List.of(loan1, secondCopyLoan), loanRepository.findAllActive());
+    }
+
+    @Test
     void update_whenLoanReturned_keepsSingleRowAndSetsReturnDate() {
         loanRepository.save(loan1);
         loan1.makeReturn(RETURN_DATE);
         loanRepository.update(loan1);
 
-        assertEquals(Optional.empty(), loanRepository.findActiveByIsbn("111"));
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("111-1"));
         assertEquals(List.of(loan1), loanRepository.findAllByMemberId("A-1"));
     }
 
     @Test
-    void update_whenNoActiveLoan_throwsLoanNotFoundException() {
+    void update_whenCopyHasNoActiveLoan_throwsLoanNotFoundException() {
         loanRepository.save(loan1);
         loan1.makeReturn(RETURN_DATE);
         loanRepository.update(loan1);
@@ -190,8 +236,27 @@ public class JdbcLoanRepositoryIT {
         assertThrows(LoanNotFoundException.class, () -> loanRepository.update(loan1));
     }
 
-    private Loan returnedLoan(String isbn, String memberId) {
-        Loan loan = new Loan(isbn, memberId, LOAN_DATE, DUE_DATE);
+    @Test
+    void update_whenTwoCopiesOfSameBookAreBorrowed_changesOnlyGivenCopy() {
+        loanRepository.save(loan1);
+        Loan secondCopyLoan = new Loan("111-2", "A-2", LOAN_DATE, DUE_DATE);
+        loanRepository.save(secondCopyLoan);
+        loan1.makeReturn(RETURN_DATE);
+        loanRepository.update(loan1);
+
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("111-1"));
+        assertEquals(Optional.of(secondCopyLoan), loanRepository.findActiveByCopyId("111-2"));
+    }
+
+    @Test
+    void update_whenLoanHasNoReturnDate_throwsIllegalArgumentException() {
+        loanRepository.save(loan1);
+
+        assertThrows(IllegalArgumentException.class, () -> loanRepository.update(loan1));
+    }
+
+    private Loan returnedLoan(String copyId, String memberId) {
+        Loan loan = new Loan(copyId, memberId, LOAN_DATE, DUE_DATE);
         loan.makeReturn(RETURN_DATE);
         return loan;
     }
