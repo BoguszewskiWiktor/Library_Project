@@ -22,10 +22,10 @@ public class InMemoryLoanRepository implements LoanRepository {
     }
 
     @Override
-    public Optional<Loan> findActiveByIsbn(String isbn) {
+    public Optional<Loan> findActiveByCopyId(String copyId) {
 
         for (Loan loan : loans) {
-            if (loan.isActive() && loan.getCopyId().equals(isbn)) {
+            if (loan.isActive() && loan.getCopyId().equals(copyId)) {
                 return Optional.of(loan);
             }
         }

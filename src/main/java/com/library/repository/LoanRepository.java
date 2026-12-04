@@ -18,7 +18,7 @@ public interface LoanRepository {
     void update(Loan loan);
 
     /** Returns the active loan for the given book, or an empty Optional if the book is not borrowed. */
-    Optional<Loan> findActiveByIsbn(String isbn);
+    Optional<Loan> findActiveByCopyId(String copyId);
 
     /** Returns the member's active loans. Returns an empty list if there are none. */
     List<Loan> findActiveByMemberId(String memberId);

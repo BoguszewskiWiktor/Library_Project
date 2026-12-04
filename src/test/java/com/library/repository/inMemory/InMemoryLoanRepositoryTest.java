@@ -18,11 +18,11 @@ public class InMemoryLoanRepositoryTest {
     private static final LocalDate RETURN_DATE = LocalDate.of(2000, 1, 22);
 
     private final LoanRepository loanRepository = new InMemoryLoanRepository();
-    private final Loan loan1 = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
-    private final Loan loan2 = new Loan("222", "A-2", LOAN_DATE, DUE_DATE);
+    private final Loan loan1 = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+    private final Loan loan2 = new Loan("222-1", "A-2", LOAN_DATE, DUE_DATE);
 
-    private Loan returnedLoan(String isbn, String memberId) {
-        Loan loan = new Loan(isbn, memberId, LOAN_DATE, DUE_DATE);
+    private Loan returnedLoan(String copyId, String memberId) {
+        Loan loan = new Loan(copyId, memberId, LOAN_DATE, DUE_DATE);
         loan.makeReturn(RETURN_DATE);
         return loan;
     }
@@ -51,36 +51,61 @@ public class InMemoryLoanRepositoryTest {
     @Test
     void findAllActive_whenSomeLoansReturned_returnsOnlyActiveOnes() {
         loanRepository.save(loan1);
-        loanRepository.save(returnedLoan("222", "A-2"));
+        loanRepository.save(returnedLoan("222-1", "A-2"));
 
         assertEquals(List.of(loan1), loanRepository.findAllActive());
     }
 
     @Test
-    void findActiveByIsbn_whenActiveLoanExists_returnsIt() {
+    void findActiveByCopyId_whenActiveLoanExists_returnsIt() {
         loanRepository.save(loan1);
 
-        assertEquals(Optional.of(loan1), loanRepository.findActiveByIsbn("111"));
+        assertEquals(Optional.of(loan1), loanRepository.findActiveByCopyId("111-1"));
     }
 
     @Test
-    void findActiveByIsbn_whenLoanIsReturned_returnsEmptyOptional() {
-        loanRepository.save(returnedLoan("111", "A-1"));
+    void findActiveByCopyId_whenLoanIsReturned_returnsEmptyOptional() {
+        loanRepository.save(returnedLoan("111-1", "A-1"));
 
-        assertEquals(Optional.empty(), loanRepository.findActiveByIsbn("111"));
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("111-1"));
     }
 
     @Test
-    void findActiveByIsbn_whenIsbnIsUnknown_returnsEmptyOptional() {
+    void findActiveByCopyId_whenCopyIdIsUnknown_returnsEmptyOptional() {
         loanRepository.save(loan2);
 
-        assertEquals(Optional.empty(), loanRepository.findActiveByIsbn("111"));
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("111-1"));
+    }
+
+    @Test
+    void findActiveByCopyId_whenOtherCopyOfSameBookIsBorrowed_returnsEmptyOptional() {
+        loanRepository.save(loan1);
+
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("111-2"));
+    }
+
+    @Test
+    void findAllActive_whenTwoCopiesOfSameBookAreBorrowed_returnsBoth() {
+        loanRepository.save(loan1);
+        Loan newLoan = new Loan("111-2", "A-2", LOAN_DATE, DUE_DATE);
+        loanRepository.save(newLoan);
+
+        assertEquals(List.of(loan1, newLoan), loanRepository.findAllActive());
+    }
+
+    @Test
+    void findActiveByCopyId_whenTwoCopiesOfSameBookAreBorrowed_returnsLoanOfGivenCopy() {
+        loanRepository.save(loan1);
+        Loan newLoan = new Loan("111-2", "A-2", LOAN_DATE, DUE_DATE);
+        loanRepository.save(newLoan);
+
+        assertEquals(Optional.of(newLoan),  loanRepository.findActiveByCopyId("111-2"));
     }
 
     @Test
     void findActiveByMemberId_whenMemberHasActiveAndReturnedLoans_returnsOnlyActive() {
         loanRepository.save(loan1);
-        loanRepository.save(returnedLoan("333", "A-1"));
+        loanRepository.save(returnedLoan("333-1", "A-1"));
         loanRepository.save(loan2);
 
         assertEquals(List.of(loan1), loanRepository.findActiveByMemberId("A-1"));
@@ -89,7 +114,7 @@ public class InMemoryLoanRepositoryTest {
     @Test
     void findAllByMemberId_whenMemberHasActiveAndReturnedLoans_returnsAllHisLoans() {
         loanRepository.save(loan1);
-        Loan returned = returnedLoan("333", "A-1");
+        Loan returned = returnedLoan("333-1", "A-1");
         loanRepository.save(returned);
         loanRepository.save(loan2);
 
@@ -103,13 +128,13 @@ public class InMemoryLoanRepositoryTest {
 
     @Test
     void update_whenLoanReturned_keepsSingleRecordAndMarksItInactive() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         loanRepository.save(loan);
 
         loan.makeReturn(RETURN_DATE);
         loanRepository.update(loan);
 
         assertEquals(1, loanRepository.findAllByMemberId("A-1").size());
-        assertEquals(Optional.empty(), loanRepository.findActiveByIsbn("111"));
+        assertEquals(Optional.empty(), loanRepository.findActiveByCopyId("111-1"));
     }
 }
