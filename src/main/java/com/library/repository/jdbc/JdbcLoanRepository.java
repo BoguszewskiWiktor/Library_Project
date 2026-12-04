@@ -22,31 +22,31 @@ public class JdbcLoanRepository implements LoanRepository {
 
     @Override
     public void save(Loan loan) {
-        String query = "INSERT INTO loans (isbn, member_id, loan_date, due_date, return_date) VALUES (?, ?, ?, ?, ?)";
+        String query = "INSERT INTO loans (member_id, loan_date, due_date, return_date, copy_id) VALUES (?, ?, ?, ?, ?)";
         try (Connection connection = connectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(query)) {
-            statement.setString(1, loan.getCopyId());
-            statement.setString(2, loan.getMemberId());
-            statement.setDate(3, Date.valueOf(loan.getLoanDate()));
-            statement.setDate(4, Date.valueOf(loan.getDueDate()));
+            statement.setString(1, loan.getMemberId());
+            statement.setDate(2, Date.valueOf(loan.getLoanDate()));
+            statement.setDate(3, Date.valueOf(loan.getDueDate()));
+            statement.setString(5, loan.getCopyId());
 
             LocalDate returnDate = loan.getReturnDate();
             if (returnDate == null) {
-                statement.setNull(5, Types.DATE);
+                statement.setNull(4, Types.DATE);
             } else {
-                statement.setDate(5, Date.valueOf(returnDate));
+                statement.setDate(4, Date.valueOf(returnDate));
             }
 
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new StorageException(
-                    "Cannot save loan for book " + loan.getCopyId() + " and member " + loan.getMemberId(), e);
+                    "Cannot save loan for copy " + loan.getCopyId() + " and member " + loan.getMemberId(), e);
         }
     }
 
     @Override
     public void update(Loan loan) {
-        String query = "UPDATE loans SET return_date = ? WHERE isbn = ? AND return_date IS NULL";
+        String query = "UPDATE loans SET return_date = ? WHERE copy_id = ? AND return_date IS NULL";
         if (loan.getReturnDate() == null) {
             throw new IllegalArgumentException("Loan must have a return date to be updated");
         }
@@ -58,24 +58,24 @@ public class JdbcLoanRepository implements LoanRepository {
             statement.setString(2, loan.getCopyId());
             int updated = statement.executeUpdate();
             if (updated == 0) {
-                throw new LoanNotFoundException("No active loan for book " + loan.getCopyId());
+                throw new LoanNotFoundException("No active loan for copy " + loan.getCopyId());
             }
         } catch (SQLException e) {
-            throw new StorageException("Cannot update loan for book " + loan.getCopyId(), e);
+            throw new StorageException("Cannot update loan for copy " + loan.getCopyId(), e);
         }
     }
 
     @Override
-    public Optional<Loan> findActiveByIsbn(String isbn) {
+    public Optional<Loan> findActiveByCopyId(String copyId) {
         String query = """
-                SELECT isbn, member_id, loan_date, due_date, return_date
+                SELECT member_id, loan_date, due_date, return_date, copy_id
                 FROM loans
-                WHERE isbn = ? AND return_date IS NULL
+                WHERE copy_id = ? AND return_date IS NULL
                 """;
         try (Connection connection = connectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(query)) {
 
-            statement.setString(1, isbn);
+            statement.setString(1, copyId);
             try (ResultSet rs = statement.executeQuery()) {
                 if (rs.next()) {
                     return Optional.of(mapLoan(rs));
@@ -84,7 +84,7 @@ public class JdbcLoanRepository implements LoanRepository {
             }
 
         } catch (SQLException e) {
-            throw new StorageException("Cannot find loan for book: " + isbn, e);
+            throw new StorageException("Cannot read loan for copy: " + copyId, e);
         }
     }
 
@@ -92,10 +92,10 @@ public class JdbcLoanRepository implements LoanRepository {
     public List<Loan> findActiveByMemberId(String memberId) {
         List<Loan> loans = new ArrayList<>();
         String query = """
-                SELECT isbn, member_id, loan_date, due_date, return_date
+                SELECT member_id, loan_date, due_date, return_date, copy_id
                 FROM loans
                 WHERE member_id = ? AND return_date IS NULL
-                ORDER BY loan_date, isbn
+                ORDER BY loan_date, copy_id
                 """;
         try (Connection connection = connectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(query)) {
@@ -109,7 +109,7 @@ public class JdbcLoanRepository implements LoanRepository {
             }
 
         } catch (SQLException e) {
-            throw new StorageException("Cannot find loans for member: " + memberId, e);
+            throw new StorageException("Cannot read loans for member: " + memberId, e);
         }
     }
 
@@ -117,10 +117,11 @@ public class JdbcLoanRepository implements LoanRepository {
     public List<Loan> findAllByMemberId(String memberId) {
         List<Loan> loans = new ArrayList<>();
         String query = """
-                SELECT isbn, member_id, loan_date, due_date, return_date
+                SELECT member_id, loan_date, due_date, return_date, copy_id
                 FROM loans
                 WHERE member_id = ?
-                ORDER BY loan_date, isbn""";
+                ORDER BY loan_date, copy_id
+                """;
         try (Connection connection = connectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(query)) {
 
@@ -133,7 +134,7 @@ public class JdbcLoanRepository implements LoanRepository {
             }
 
         } catch (SQLException e) {
-            throw new StorageException("Cannot find loans for member: " + memberId, e);
+            throw new StorageException("Cannot raed loans for member: " + memberId, e);
         }
     }
 
@@ -141,10 +142,10 @@ public class JdbcLoanRepository implements LoanRepository {
     public List<Loan> findAllActive() {
         List<Loan> loans = new ArrayList<>();
         String query = """
-                SELECT isbn, member_id, loan_date, due_date, return_date
+                SELECT member_id, loan_date, due_date, return_date, copy_id
                 FROM loans
                 WHERE return_date IS NULL
-                ORDER BY loan_date, isbn
+                ORDER BY loan_date, copy_id
                 """;
         try (Connection connection = connectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(query);
@@ -156,13 +157,13 @@ public class JdbcLoanRepository implements LoanRepository {
             return List.copyOf(loans);
 
         } catch (SQLException e) {
-            throw new StorageException("Cannot find active loans", e);
+            throw new StorageException("Cannot read active loans", e);
         }
     }
 
     private Loan mapLoan(ResultSet rs) throws SQLException {
         Loan loan = new Loan(
-                rs.getString("isbn"),
+                rs.getString("copy_id"),
                 rs.getString("member_id"),
                 rs.getDate("loan_date").toLocalDate(),
                 rs.getDate("due_date").toLocalDate());
