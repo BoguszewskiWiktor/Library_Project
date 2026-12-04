@@ -2,9 +2,11 @@ package com.library.service;
 
 import com.library.exception.*;
 import com.library.model.Book;
+import com.library.model.BookCopy;
 import com.library.model.Loan;
 import com.library.model.Member;
 import com.library.repository.BookRepository;
+import com.library.repository.CopyRepository;
 import com.library.repository.LoanRepository;
 import com.library.repository.MemberRepository;
 
@@ -19,6 +21,7 @@ public class LibraryService {
     private final BookRepository bookRepository;
     private final LoanRepository loanRepository;
     private final MemberRepository memberRepository;
+    private final CopyRepository copyRepository;
     private final int MAX_ACTIVE_LOANS_PER_MEMBER = 5;
     private final int LOAN_PERIOD_DAYS = 14;
     private final BigDecimal DAILY_OVERDUE_FEE = new BigDecimal("0.50");
@@ -29,11 +32,13 @@ public class LibraryService {
             (
                     BookRepository bookRepository,
                     LoanRepository loanRepository,
-                    MemberRepository memberRepository
+                    MemberRepository memberRepository,
+                    CopyRepository copyRepository
             ) {
         this.bookRepository = bookRepository;
         this.loanRepository = loanRepository;
         this.memberRepository = memberRepository;
+        this.copyRepository = copyRepository;
     }
 
     /*
@@ -96,14 +101,14 @@ public class LibraryService {
 
     public boolean isBookAvailable(String isbn) {
         findBook(isbn);
-        return loanRepository.findActiveByIsbn(isbn).isEmpty();
+        return getAvailableCopiesCount(isbn) > 0;
     }
 
     public Loan borrowBook(String isbn, String memberId) {
         findBook(isbn);                 // throw BookNotFoundException
         getMemberOrThrow(memberId);     // throw MemberNotFoundException
 
-        if (loanRepository.findActiveByIsbn(isbn).isPresent()) {
+        if (loanRepository.findActiveByCopyId(isbn).isPresent()) {
             throw new BookNotAvailableException(isbn);
         }
 
@@ -120,7 +125,7 @@ public class LibraryService {
     public Loan returnBook(String isbn) {
         findBook(isbn);
 
-        Loan loan = loanRepository.findActiveByIsbn(isbn)
+        Loan loan = loanRepository.findActiveByCopyId(isbn)
                 .orElseThrow(() -> new LoanNotFoundException(isbn));
         loan.makeReturn(LocalDate.now());
         loanRepository.update(loan);
@@ -174,8 +179,38 @@ public class LibraryService {
         return total;
     }
 
+    public BookCopy findCopy(String copyId) {
+        return copyRepository.findById(copyId).orElseThrow(() -> new CopyNotFoundException(copyId));
+    }
+
+    public Book findBookByCopyId(String copyId) {
+        return findBook(findCopy(copyId).isbn());
+    }
+
+    public List<BookCopy> getCopiesForBook(String isbn) {
+        requireBookExists(isbn);
+        return copyRepository.findByIsbn(isbn);
+    }
+
     private Member getMemberOrThrow(String memberId) {
         return memberRepository.findById(memberId)
                 .orElseThrow(() -> new MemberNotFoundException(memberId));
+    }
+
+    private void requireBookExists(String isbn) {
+        findBook(isbn);
+    }
+
+    public int getAvailableCopiesCount(String isbn) {
+        requireBookExists(isbn);
+        List<BookCopy> copies = copyRepository.findByIsbn(isbn);
+
+        int count = 0;
+        for (BookCopy copy : copies) {
+            if (loanRepository.findActiveByCopyId(copy.id()).isEmpty()) {
+                count++;
+            }
+        }
+        return count;
     }
 }
