@@ -70,7 +70,7 @@ public class ConsoleUI {
         int publicationYear = consoleInput.readInteger("Please enter book publication year: ");
         Book book = new Book(isbn, title, author, publicationYear);
 
-        libraryService.addBook(book);
+        libraryService.addBook(book, 1);
         return "Book added successfully!";
     }
 

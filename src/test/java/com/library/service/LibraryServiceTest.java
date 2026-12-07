@@ -78,7 +78,7 @@ public class LibraryServiceTest {
 
     @Test
     void addBook_whenBookIsNew_savesBook() {
-        libraryService.addBook(book1);
+        libraryService.addBook(book1, 1);
 
         assertEquals(Optional.of(book1), bookRepository.findByIsbn("111"));
     }
@@ -87,12 +87,12 @@ public class LibraryServiceTest {
     void addBook_whenIsbnAlreadyExists_throwsBookAlreadyExistsException() {
         bookRepository.save(book1);
 
-        assertThrows(BookAlreadyExistsException.class, () -> libraryService.addBook(book1));
+        assertThrows(BookAlreadyExistsException.class, () -> libraryService.addBook(book1, 1));
     }
 
     @Test
     void addBook_whenBookIsNull_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () -> libraryService.addBook(null));
+        assertThrows(NullPointerException.class, () -> libraryService.addBook(null, 1));
     }
 
     @Test

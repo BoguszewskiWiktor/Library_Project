@@ -47,7 +47,7 @@ public class LibraryService {
      and the messages are predictable.
      */
 
-    public void addBook(Book book) {
+    public void addBook(Book book, int copies) {
         Objects.requireNonNull(book, "Book must not be null");
 
         if (bookRepository.existsByIsbn(book.isbn())) {
