@@ -47,14 +47,19 @@ public class LibraryService {
      and the messages are predictable.
      */
 
-    public void addBook(Book book, int copies) {
+    public List<BookCopy> addBook(Book book, int copies) {
         Objects.requireNonNull(book, "Book must not be null");
+
+        if (copies < 1) {
+            throw new IllegalArgumentException("Copies must be at least 1");
+        }
 
         if (bookRepository.existsByIsbn(book.isbn())) {
             throw new BookAlreadyExistsException(book.isbn());
         }
 
         bookRepository.save(book);
+        return createCopies(book.isbn(), 1, copies);
     }
 
     public void registerMember(Member member) {
@@ -212,5 +217,17 @@ public class LibraryService {
             }
         }
         return count;
+    }
+
+    private List<BookCopy> createCopies(String isbn, int firstNumber, int count) {
+        List<BookCopy> created = new ArrayList<>();
+
+        for (int number = firstNumber; number < firstNumber + count; number++) {
+            BookCopy copy = new BookCopy(isbn + "-" + number, isbn);
+            copyRepository.save(copy);
+            created.add(copy);
+        }
+
+        return List.copyOf(created);
     }
 }

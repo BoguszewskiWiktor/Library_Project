@@ -84,6 +84,14 @@ public class LibraryServiceTest {
     }
 
     @Test
+    void addBook_whenOneCopyGiven_createsSingleCopy() {
+        libraryService.addBook(book1, 1);
+
+        assertEquals(Optional.of(book1), bookRepository.findByIsbn("111"));
+        assertEquals(List.of(new BookCopy("111-1", "111")), libraryService.getCopiesForBook("111"));
+    }
+
+    @Test
     void addBook_whenIsbnAlreadyExists_throwsBookAlreadyExistsException() {
         bookRepository.save(book1);
 
@@ -91,8 +99,39 @@ public class LibraryServiceTest {
     }
 
     @Test
+    void addBook_whenIsbnAlreadyExists_doesNotCreateCopies() {
+        saveBookWithCopies(book1, 1);
+
+        assertThrows(BookAlreadyExistsException.class, () -> libraryService.addBook(book1, 3));
+        assertEquals(List.of(new BookCopy("111-1", "111")), libraryService.getCopiesForBook("111"));
+    }
+
+    @Test
     void addBook_whenBookIsNull_throwsNullPointerException() {
         assertThrows(NullPointerException.class, () -> libraryService.addBook(null, 1));
+    }
+
+    @Test
+    void addBook_whenCopiesGiven_createsCopiesWithNumberedIds() {
+        libraryService.addBook(book1, 3);
+
+        assertEquals(List.of(new BookCopy("111-1", "111"),
+                        new BookCopy("111-2", "111"),
+                        new BookCopy("111-3", "111")),
+                libraryService.getCopiesForBook("111"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void addBook_whenCopiesLessThanOne_throwsIllegalArgumentException(int copies) {
+        assertThrows(IllegalArgumentException.class, () -> libraryService.addBook(book1, copies));
+    }
+
+    @Test
+    void addBook_whenCopiesLessThanOne_doesNotSaveTheBook() {
+        assertThrows(IllegalArgumentException.class, () -> libraryService.addBook(book1, 0));
+
+        assertEquals(Optional.empty(), bookRepository.findByIsbn("111"));
     }
 
     @Test
