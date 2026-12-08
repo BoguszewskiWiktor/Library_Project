@@ -135,6 +135,53 @@ public class LibraryServiceTest {
     }
 
     @Test
+    void addCopies_whenBookHasCopies_continuesNumbering() {
+        saveBookWithCopies(book1, 3);
+        libraryService.addCopies("111", 2);
+
+        assertEquals(List.of(new BookCopy("111-1", "111"),
+                        new BookCopy("111-2", "111"),
+                        new BookCopy("111-3", "111"),
+                        new BookCopy("111-4", "111"),
+                        new BookCopy("111-5", "111")),
+                libraryService.getCopiesForBook("111"));
+    }
+
+    @Test
+    void addCopies_whenCountGiven_returnsCreatedCopies() {
+        saveBookWithCopies(book1, 3);
+
+        assertEquals(List.of(new BookCopy("111-4", "111"), new BookCopy("111-5", "111")),
+                libraryService.addCopies("111", 2));
+    }
+
+    @Test
+    void addCopies_whenBookNotFound_throwsBookNotFoundException() {
+        assertThrows(BookNotFoundException.class, () -> libraryService.addCopies("999", 2));
+        assertEquals(List.of(), copyRepository.findByIsbn("999"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void addCopies_whenCountLessThanOne_throwsIllegalArgumentException(int count) {
+        saveBookWithCopies(book1, 1);
+        assertThrows(IllegalArgumentException.class, () -> libraryService.addCopies("111", count));
+        assertEquals(1, libraryService.getCopiesForBook("111").size());
+    }
+
+    @Test
+    void addCopies_whenCalledTwice_numbersDoNotRepeat() {
+        saveBookWithCopies(book1, 1);
+        libraryService.addCopies("111", 1);
+        libraryService.addCopies("111", 1);
+
+        assertEquals(List.of(new BookCopy("111-1", "111"),
+                        new BookCopy("111-2", "111"),
+                        new BookCopy("111-3", "111")),
+                libraryService.getCopiesForBook("111"));
+    }
+
+    @Test
     void registerMember_whenMemberIsNew_savesMember() {
         libraryService.registerMember(member1);
 

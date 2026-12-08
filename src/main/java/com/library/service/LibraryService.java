@@ -62,6 +62,18 @@ public class LibraryService {
         return createCopies(book.isbn(), 1, copies);
     }
 
+    public List<BookCopy> addCopies(String isbn, int count) {
+        requireBookExists(isbn);
+
+        if (count < 1) {
+            throw new IllegalArgumentException("Count must be at least 1");
+        }
+
+//        numbering assumes copies are never removed.
+        int firstNumber = copyRepository.findByIsbn(isbn).size() + 1;
+        return createCopies(isbn, firstNumber, count);
+    }
+
     public void registerMember(Member member) {
         Objects.requireNonNull(member, "Member must not be null");
 
