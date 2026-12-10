@@ -448,45 +448,62 @@ public class LibraryServiceTest {
     }
 
     @Test
-    void returnBook_whenBookIsUnknown_throwsBookNotFoundException() {
-        bookRepository.save(book1);
+    void returnBook_whenCopyIsUnknown_throwsCopyNotFoundException() {
+        saveBookWithCopies(book1, 2);
         memberRepository.save(member1);
-        loanRepository.save(new Loan("111", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
 
-        assertThrows(BookNotFoundException.class, () -> libraryService.returnBook("222"));
+        assertThrows(CopyNotFoundException.class, () -> libraryService.returnBook("111-3"));
     }
 
     @Test
-    void returnBook_whenBookIsNotBorrowed_throwsLoanNotFoundException() {
-        bookRepository.save(book1);
-        bookRepository.save(book2);
+    void returnBook_whenCopyIsNotBorrowed_throwsLoanNotFoundException() {
+        saveBookWithCopies(book1, 2);
+        saveBookWithCopies(book2, 2);
         memberRepository.save(member1);
-        loanRepository.save(new Loan("111", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
 
-        assertThrows(LoanNotFoundException.class, () -> libraryService.returnBook("222"));
+        assertThrows(LoanNotFoundException.class, () -> libraryService.returnBook("222-1"));
     }
 
     @Test
-    void returnBook_whenBookIsBorrowed_setsReturnDateAndKeepsSingleLoan() {
+    void returnBook_whenCopyIsBorrowed_setsReturnDateAndKeepsSingleLoan() {
         saveBookWithCopies(book1, 1);
         memberRepository.save(member1);
-        loanRepository.save(new Loan("111", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
 
-        Loan returned = libraryService.returnBook("111");
+        Loan returned = libraryService.returnBook("111-1");
 
+        assertEquals("111-1", returned.getCopyId());
         assertEquals(LocalDate.now(), returned.getReturnDate());
         assertEquals(1, libraryService.getLoanHistoryForMember("A-1").size());
         assertTrue(libraryService.isBookAvailable("111"));
     }
 
     @Test
-    void returnBook_whenBookIsReturned_throwsLoanNotFoundException() {
-        bookRepository.save(book1);
+    void returnBook_whenCopyIsReturned_throwsLoanNotFoundException() {
+        saveBookWithCopies(book1, 1);
         memberRepository.save(member1);
 
-        loanRepository.save(returnedLoan("111", "A-1"));
+        loanRepository.save(returnedLoan("111-1", "A-1"));
 
-        assertThrows(LoanNotFoundException.class, () -> libraryService.returnBook("111"));
+        assertThrows(LoanNotFoundException.class, () -> libraryService.returnBook("111-1"));
+    }
+
+    @Test
+    void returnBook_whenOneOfTwoCopiesIsReturned_freesOnlyThatCopy() {
+        saveBookWithCopies(book1, 2);
+        memberRepository.save(member1);
+        memberRepository.save(member2);
+
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-2", "A-2", LOAN_DATE, DUE_DATE));
+        libraryService.returnBook("111-1");
+
+        assertEquals(1, libraryService.getAvailableCopiesCount("111"));
+        assertEquals(List.of(new Loan("111-2", "A-2", LOAN_DATE, DUE_DATE)),
+                libraryService.getActiveLoansForMember("A-2"));
+        assertEquals(List.of(), libraryService.getActiveLoansForMember("A-1"));
     }
 
     @Test

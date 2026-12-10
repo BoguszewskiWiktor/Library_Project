@@ -142,11 +142,11 @@ public class LibraryService {
         return loan;
     }
 
-    public Loan returnBook(String isbn) {
-        findBook(isbn);
+    public Loan returnBook(String copyId) {
+        findCopy(copyId);               // throws CopyNotFoundException when the copy does not exist
 
-        Loan loan = loanRepository.findActiveByCopyId(isbn)
-                .orElseThrow(() -> new LoanNotFoundException(isbn));
+        Loan loan = loanRepository.findActiveByCopyId(copyId)
+                .orElseThrow(() -> new LoanNotFoundException(copyId));
         loan.makeReturn(LocalDate.now());
         loanRepository.update(loan);
         return loan;
