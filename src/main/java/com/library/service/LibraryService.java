@@ -124,7 +124,7 @@ public class LibraryService {
 
     public Loan borrowBook(String isbn, String memberId) {
         findBook(isbn);                 // throw BookNotFoundException
-        getMemberOrThrow(memberId);     // throw MemberNotFoundException
+        requireMemberExists(memberId);     // throw MemberNotFoundException
 
         if (loanRepository.findActiveByMemberId(memberId).size() >= MAX_ACTIVE_LOANS_PER_MEMBER) {
             throw new LoanLimitExceededException(memberId);
@@ -153,12 +153,12 @@ public class LibraryService {
     }
 
     public List<Loan> getActiveLoansForMember(String memberId) {
-        getMemberOrThrow(memberId);
+        requireMemberExists(memberId);
         return loanRepository.findActiveByMemberId(memberId);
     }
 
     public List<Loan> getLoanHistoryForMember(String memberId) {
-        getMemberOrThrow(memberId);
+        requireMemberExists(memberId);
         return loanRepository.findAllByMemberId(memberId);
     }
 
@@ -171,7 +171,7 @@ public class LibraryService {
                 overdueLoans.add(loan);
             }
         }
-        return overdueLoans;
+        return List.copyOf(overdueLoans);
     }
 
     public BigDecimal getOverdueFee(Loan loan, LocalDate today) {
@@ -212,8 +212,8 @@ public class LibraryService {
         return copyRepository.findByIsbn(isbn);
     }
 
-    private Member getMemberOrThrow(String memberId) {
-        return memberRepository.findById(memberId)
+    private void requireMemberExists(String memberId) {
+        memberRepository.findById(memberId)
                 .orElseThrow(() -> new MemberNotFoundException(memberId));
     }
 
