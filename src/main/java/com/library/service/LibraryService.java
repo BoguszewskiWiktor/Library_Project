@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 public class LibraryService {
 
@@ -125,17 +126,19 @@ public class LibraryService {
         findBook(isbn);                 // throw BookNotFoundException
         getMemberOrThrow(memberId);     // throw MemberNotFoundException
 
-        if (loanRepository.findActiveByCopyId(isbn).isPresent()) {
-            throw new BookNotAvailableException(isbn);
-        }
-
         if (loanRepository.findActiveByMemberId(memberId).size() >= MAX_ACTIVE_LOANS_PER_MEMBER) {
             throw new LoanLimitExceededException(memberId);
         }
 
+        if (loanRepository.findActiveByCopyId(isbn).isPresent()) {
+            throw new BookNotAvailableException(isbn);
+        }
+
+        BookCopy copy = findFreeCopy(isbn).orElseThrow(() -> new BookNotAvailableException(isbn));
         LocalDate today = LocalDate.now();
-        Loan loan = new Loan(isbn, memberId, today, today.plusDays(LOAN_PERIOD_DAYS));
+        Loan loan = new Loan(copy.id(), memberId, today, today.plusDays(LOAN_PERIOD_DAYS));
         loanRepository.save(loan);
+
         return loan;
     }
 
@@ -224,7 +227,7 @@ public class LibraryService {
 
         int count = 0;
         for (BookCopy copy : copies) {
-            if (loanRepository.findActiveByCopyId(copy.id()).isEmpty()) {
+            if (isFree(copy)) {
                 count++;
             }
         }
@@ -241,5 +244,21 @@ public class LibraryService {
         }
 
         return List.copyOf(created);
+    }
+
+    private Optional<BookCopy> findFreeCopy(String isbn) {
+        List<BookCopy> copies = copyRepository.findByIsbn(isbn);
+
+        for (BookCopy copy : copies) {
+            if (isFree(copy)) {
+                return Optional.of(copy);
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    private boolean isFree(BookCopy copy) {
+        return loanRepository.findActiveByCopyId(copy.id()).isEmpty();
     }
 }

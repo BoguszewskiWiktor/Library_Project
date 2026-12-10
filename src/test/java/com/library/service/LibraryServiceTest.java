@@ -54,8 +54,8 @@ public class LibraryServiceTest {
     private final Member member2 =
             new Member("A-2", "Adam", "Nowak", "nowak@gmail.com");
 
-    private Loan returnedLoan(String isbn, String memberId) {
-        Loan loan = new Loan(isbn, memberId, LOAN_DATE, DUE_DATE);
+    private Loan returnedLoan(String copyId, String memberId) {
+        Loan loan = new Loan(copyId, memberId, LOAN_DATE, DUE_DATE);
         loan.makeReturn(RETURN_DATE);
         return loan;
     }
@@ -292,12 +292,12 @@ public class LibraryServiceTest {
 
     @Test
     void borrowBook_whenValidData_returnsActiveLoanWithDueDateAfter14Days() {
-        bookRepository.save(book1);
+        saveBookWithCopies(book1, 3);
         memberRepository.save(member1);
 
         Loan loan = libraryService.borrowBook("111", "A-1");
 
-        assertEquals("111", loan.getCopyId());
+        assertEquals("111-1", loan.getCopyId());
         assertEquals("A-1", loan.getMemberId());
         assertEquals(LocalDate.now(), loan.getLoanDate());
         assertEquals(LocalDate.now().plusDays(14), loan.getDueDate());
@@ -306,109 +306,145 @@ public class LibraryServiceTest {
 
     @Test
     void borrowBook_whenBookIsUnknown_throwsBookNotFoundException() {
-        bookRepository.save(book1);
+        saveBookWithCopies(book1, 1);
 
         assertThrows(BookNotFoundException.class, () -> libraryService.borrowBook("222", "A-1"));
     }
 
     @Test
     void borrowBook_whenMemberIsUnknown_throwsMemberNotFoundException() {
-        bookRepository.save(book1);
+        saveBookWithCopies(book1, 1);
 
         assertThrows(MemberNotFoundException.class, () -> libraryService.borrowBook("111", "A-2"));
     }
 
     @Test
-    void borrowBook_whenBookIsNotAvailable_throwsBookNotAvailableException() {
-        bookRepository.save(book1);
+    void borrowBook_whenAllCopiesAreBorrowed_throwsBookNotAvailableException() {
+        saveBookWithCopies(book1, 1);
         memberRepository.save(member1);
-        loanRepository.save(new Loan("111", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
 
         assertThrows(BookNotAvailableException.class, () -> libraryService.borrowBook("111", "A-1"));
     }
 
     @Test
     void borrowBook_whenMemberHasReachedLoanLimit_throwsLoanLimitExceededException() {
-        bookRepository.save(book1);
-        bookRepository.save(book2);
-        bookRepository.save(book3);
-        bookRepository.save(book4);
-        bookRepository.save(book5);
-        bookRepository.save(book6);
+        saveBookWithCopies(book1, 2);
+        saveBookWithCopies(book2, 2);
+        saveBookWithCopies(book3, 2);
+        saveBookWithCopies(book4, 2);
+        saveBookWithCopies(book5, 2);
+        saveBookWithCopies(book6, 2);
         memberRepository.save(member1);
 
-        loanRepository.save(new Loan("111", "A-1", LOAN_DATE, DUE_DATE));
-        loanRepository.save(new Loan("222", "A-1", LOAN_DATE, DUE_DATE));
-        loanRepository.save(new Loan("333", "A-1", LOAN_DATE, DUE_DATE));
-        loanRepository.save(new Loan("444", "A-1", LOAN_DATE, DUE_DATE));
-        loanRepository.save(new Loan("555", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("222-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("333-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("444-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("555-1", "A-1", LOAN_DATE, DUE_DATE));
 
         assertThrows(LoanLimitExceededException.class, () -> libraryService.borrowBook("666", "A-1"));
     }
 
     @Test
-    void borrowBook_whenMemberHasFourActiveLoans_allowsFifthLoan() {
-        bookRepository.save(book1);
-        bookRepository.save(book2);
-        bookRepository.save(book3);
-        bookRepository.save(book4);
-        bookRepository.save(book5);
+    void borrowBook_whenMemberHoldsFiveCopiesOfSameBook_throwsLoanLimitExceededException() {
+        saveBookWithCopies(book1, 6);
         memberRepository.save(member1);
 
-        loanRepository.save(new Loan("111", "A-1", LOAN_DATE, DUE_DATE));
-        loanRepository.save(new Loan("222", "A-1", LOAN_DATE, DUE_DATE));
-        loanRepository.save(new Loan("333", "A-1", LOAN_DATE, DUE_DATE));
-        loanRepository.save(new Loan("444", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-2", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-3", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-4", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-5", "A-1", LOAN_DATE, DUE_DATE));
+
+        assertThrows(LoanLimitExceededException.class, () -> libraryService.borrowBook("111", "A-1"));
+    }
+
+    @Test
+    void borrowBook_whenMemberHasFourActiveLoans_allowsFifthLoan() {
+        saveBookWithCopies(book1, 2);
+        saveBookWithCopies(book2, 2);
+        saveBookWithCopies(book3, 2);
+        saveBookWithCopies(book4, 2);
+        saveBookWithCopies(book5, 2);
+        memberRepository.save(member1);
+
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("222-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("333-1", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("444-1", "A-1", LOAN_DATE, DUE_DATE));
 
         Loan loan = libraryService.borrowBook("555", "A-1");
 
-        assertEquals("555", loan.getCopyId());
+        assertEquals("555-1", loan.getCopyId());
         assertEquals("A-1", loan.getMemberId());
-        assertEquals(LocalDate.now(), loan.getLoanDate());
-        assertEquals(LocalDate.now().plusDays(14), loan.getDueDate());
         assertEquals(5, libraryService.getActiveLoansForMember("A-1").size());
     }
 
     @Test
     void borrowBook_whenMemberHasOnlyReturnedLoans_doesNotCountThemToLimit() {
-        bookRepository.save(book1);
-        bookRepository.save(book2);
-        bookRepository.save(book3);
-        bookRepository.save(book4);
-        bookRepository.save(book5);
-        bookRepository.save(book6);
+        saveBookWithCopies(book1, 2);
+        saveBookWithCopies(book2, 2);
+        saveBookWithCopies(book3, 2);
+        saveBookWithCopies(book4, 2);
+        saveBookWithCopies(book5, 2);
+        saveBookWithCopies(book6, 2);
         memberRepository.save(member2);
 
-        loanRepository.save(returnedLoan("111", "A-2"));
-        loanRepository.save(returnedLoan("222", "A-2"));
-        loanRepository.save(returnedLoan("333", "A-2"));
-        loanRepository.save(returnedLoan("444", "A-2"));
-        loanRepository.save(returnedLoan("555", "A-2"));
+        loanRepository.save(returnedLoan("111-1", "A-2"));
+        loanRepository.save(returnedLoan("222-1", "A-2"));
+        loanRepository.save(returnedLoan("333-1", "A-2"));
+        loanRepository.save(returnedLoan("444-1", "A-2"));
+        loanRepository.save(returnedLoan("555-1", "A-2"));
 
         Loan loan = libraryService.borrowBook("666", "A-2");
 
-        assertEquals("666", loan.getCopyId());
+        assertEquals("666-1", loan.getCopyId());
         assertEquals("A-2", loan.getMemberId());
-        assertEquals(LocalDate.now(), loan.getLoanDate());
-        assertEquals(LocalDate.now().plusDays(14), loan.getDueDate());
         assertEquals(1, libraryService.getActiveLoansForMember("A-2").size());
     }
 
     @Test
-    void borrowBook_whenBookWasPreviouslyReturned_returnsNewActiveLoan() {
-        bookRepository.save(book1);
+    void borrowBook_whenCopyWasPreviouslyReturned_assignsItAgain() {
+        saveBookWithCopies(book1, 2);
         memberRepository.save(member1);
 
-        loanRepository.save(returnedLoan("111", "A-1"));
+        loanRepository.save(returnedLoan("111-1", "A-1"));
 
         Loan loan = libraryService.borrowBook("111", "A-1");
 
-        assertEquals("111", loan.getCopyId());
+        assertEquals("111-1", loan.getCopyId());
         assertEquals("A-1", loan.getMemberId());
-        assertEquals(LocalDate.now(), loan.getLoanDate());
-        assertEquals(LocalDate.now().plusDays(14), loan.getDueDate());
         assertEquals(1, libraryService.getActiveLoansForMember("A-1").size());
         assertEquals(2, libraryService.getLoanHistoryForMember("A-1").size());
+    }
+
+    @Test
+    void borrowBook_whenFirstCopyIsBorrowed_assignsNextFreeCopy() {
+        saveBookWithCopies(book1, 2);
+        memberRepository.save(member1);
+        memberRepository.save(member2);
+
+        libraryService.borrowBook("111", "A-1");
+        Loan loan = libraryService.borrowBook("111", "A-2");
+
+        assertEquals("111-2", loan.getCopyId());
+        assertEquals("A-2", loan.getMemberId());
+        assertEquals(1, libraryService.getActiveLoansForMember("A-2").size());
+        assertEquals("111-2", libraryService.getActiveLoansForMember("A-2").getFirst().getCopyId());
+    }
+
+    @Test
+    void borrowBook_whenMemberBorrowsTwoCopiesOfSameBook_allowsIt() {
+        saveBookWithCopies(book1, 2);
+        memberRepository.save(member1);
+
+        Loan loan1 = libraryService.borrowBook("111", "A-1");
+        Loan loan2 = libraryService.borrowBook("111", "A-1");
+
+        assertEquals("111-1", loan1.getCopyId());
+        assertEquals("111-2", loan2.getCopyId());
+        assertEquals(List.of(loan1, loan2), libraryService.getActiveLoansForMember("A-1"));
     }
 
     @Test
