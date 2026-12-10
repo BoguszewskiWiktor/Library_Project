@@ -281,11 +281,6 @@ public class LibraryServiceTest {
     }
 
     @Test
-    void isBookAvailable_whenIsbnIsUnknown_throwsBookNotFoundException() {
-        assertThrows(BookNotFoundException.class, () -> libraryService.isBookAvailable("111"));
-    }
-
-    @Test
     void isBookAvailable_whenBookNotFound_throwsBookNotFoundException() {
         assertThrows(BookNotFoundException.class, () -> libraryService.isBookAvailable("111"));
     }
@@ -508,16 +503,16 @@ public class LibraryServiceTest {
 
     @Test
     void getActiveLoansForMember_whenMemberHasActiveAndReturnedLoans_returnsOnlyActive() {
-        bookRepository.save(book1);
-        bookRepository.save(book2);
-        bookRepository.save(book3);
+        saveBookWithCopies(book1, 1);
+        saveBookWithCopies(book2, 1);
+        saveBookWithCopies(book3, 1);
         memberRepository.save(member1);
 
-        Loan loan1 = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
-        Loan loan2 = new Loan("333", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan1 = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan2 = new Loan("333-1", "A-1", LOAN_DATE, DUE_DATE);
         loanRepository.save(loan1);
         loanRepository.save(loan2);
-        loanRepository.save(returnedLoan("222", "A-1"));
+        loanRepository.save(returnedLoan("222-1", "A-1"));
 
         List<Loan> activeLoansForMember = libraryService.getActiveLoansForMember("A-1");
 
@@ -538,16 +533,16 @@ public class LibraryServiceTest {
 
     @Test
     void getLoanHistoryForMember_whenMemberHasActiveAndReturnedLoans_returnsAllHisLoans() {
-        bookRepository.save(book1);
-        bookRepository.save(book2);
+        saveBookWithCopies(book1, 1);
+        saveBookWithCopies(book2, 1);
         memberRepository.save(member1);
 
-        Loan loan1 = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
-        Loan loan2 = new Loan("333", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan1 = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan2 = new Loan("222-1", "A-1", LOAN_DATE, DUE_DATE);
         loanRepository.save(loan1);
         loanRepository.save(loan2);
 
-        Loan returnedLoan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan returnedLoan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         returnedLoan.makeReturn(DUE_DATE.plusDays(10));
         loanRepository.save(returnedLoan);
 
@@ -570,12 +565,12 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueLoans_whenActiveLoanIsPastDueDate_returnsAllOfThem() {
-        bookRepository.save(book1);
-        bookRepository.save(book2);
+        saveBookWithCopies(book1, 1);
+        saveBookWithCopies(book2, 1);
         memberRepository.save(member1);
 
-        Loan loan1 = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
-        Loan loan2 = new Loan("222", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan1 = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan2 = new Loan("222-1", "A-1", LOAN_DATE, DUE_DATE);
 
         loanRepository.save(loan1);
         loanRepository.save(loan2);
@@ -585,11 +580,11 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueLoans_whenLoanIsNotYetDue_returnsEmptyList() {
-        bookRepository.save(book1);
+        saveBookWithCopies(book1, 1);
         memberRepository.save(member1);
 
         loanRepository.save(new Loan(
-                "111",
+                "111-1",
                 "A-1",
                 LocalDate.of(2999, 1, 1),
                 LocalDate.of(2999, 1, 15)
@@ -600,10 +595,10 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueLoans_whenOverdueLoanWasReturned_isNotIncluded() {
-        bookRepository.save(book1);
+        saveBookWithCopies(book1, 1);
         memberRepository.save(member1);
 
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         loan.makeReturn(DUE_DATE.plusDays(10));
         loanRepository.save(loan);
 
@@ -647,7 +642,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_whenLoanNotOverdue_returnsZero() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate date = DUE_DATE.minusDays(2);
         BigDecimal fee = libraryService.getOverdueFee(loan, date);
 
@@ -656,7 +651,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_whenOneDayOverdue_returnsDailyFee() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate date = DUE_DATE.plusDays(1);
         BigDecimal fee = libraryService.getOverdueFee(loan, date);
 
@@ -665,7 +660,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_whenSeveralDaysOverdue_returnsDaysTimesDailyFee() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate date = DUE_DATE.plusDays(10);
         BigDecimal fee = libraryService.getOverdueFee(loan, date);
 
@@ -674,7 +669,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_when49DaysOverdue_returnsBelowLimit() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate date = DUE_DATE.plusDays(49);
         BigDecimal fee = libraryService.getOverdueFee(loan, date);
 
@@ -683,7 +678,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_when50DaysOverdue_returnsMaxFee() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate date = DUE_DATE.plusDays(50);
         BigDecimal fee = libraryService.getOverdueFee(loan, date);
 
@@ -692,7 +687,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_when51DaysOverdue_returnsMaxFee() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate date = DUE_DATE.plusDays(51);
         BigDecimal fee = libraryService.getOverdueFee(loan, date);
 
@@ -701,7 +696,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_whenFarOverdue_returnsMaxFee() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate date = DUE_DATE.plusDays(100);
         BigDecimal fee = libraryService.getOverdueFee(loan, date);
 
@@ -710,7 +705,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_whenReturnedLate_returnsFeeUpToReturnDate() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate returnDate = DUE_DATE.plusDays(3);
         loan.makeReturn(returnDate);
         BigDecimal fee = libraryService.getOverdueFee(loan, returnDate.plusDays(30));
@@ -720,7 +715,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_whenReturnedLate_doesNotDependOnGivenDate() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate returnDate = DUE_DATE.plusDays(3);
         loan.makeReturn(returnDate);
         BigDecimal fee = libraryService.getOverdueFee(loan, DUE_DATE.plusDays(20));
@@ -730,7 +725,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_whenReturnedOnTime_returnsZero() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         LocalDate returnDate = DUE_DATE.minusDays(3);
         loan.makeReturn(returnDate);
         BigDecimal fee = libraryService.getOverdueFee(loan, DUE_DATE.plusDays(10));
@@ -740,7 +735,7 @@ public class LibraryServiceTest {
 
     @Test
     void getOverdueFee_whenReturnedOnDueDate_returnsZero() {
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         loan.makeReturn(DUE_DATE);
         BigDecimal fee = libraryService.getOverdueFee(loan, DUE_DATE.plusDays(10));
 
@@ -763,10 +758,12 @@ public class LibraryServiceTest {
 
     @Test
     void getTotalOverdueFees_whenNoLoanIsOverdue_returnsZero() {
+        saveBookWithCopies(book1, 1);
         memberRepository.save(member1);
 
-        Loan loan = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
         loan.makeReturn(DUE_DATE.minusDays(5));
+        loanRepository.save(loan);
 
         BigDecimal total = libraryService.getTotalOverdueFees(member1.id());
 
@@ -775,10 +772,12 @@ public class LibraryServiceTest {
 
     @Test
     void getTotalOverdueFees_whenSeveralLoansReturnedLate_returnsSumOfFees() {
+        saveBookWithCopies(book1, 1);
+        saveBookWithCopies(book2, 1);
         memberRepository.save(member1);
 
-        Loan loan1 = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
-        Loan loan2 = new Loan("222", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan1 = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan2 = new Loan("222-1", "A-1", LOAN_DATE, DUE_DATE);
 
         loan1.makeReturn(DUE_DATE.plusDays(5));
         loan2.makeReturn(DUE_DATE.plusDays(10));
@@ -791,20 +790,24 @@ public class LibraryServiceTest {
 
     @Test
     void getTotalOverdueFees_whenLoanExceedsLimit_countsOnlyMaxFeeForThatLoan() {
+        saveBookWithCopies(book1, 1);
         memberRepository.save(member1);
 
-        loanRepository.save(new Loan("111", "A-1", LOAN_DATE, DUE_DATE));
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
 
         assertEquals(new BigDecimal("25.00"), libraryService.getTotalOverdueFees(member1.id()));
     }
 
     @Test
     void getTotalOverdueFees_whenMixedLoans_returnsCorrectSum() {
+        saveBookWithCopies(book1, 1);
+        saveBookWithCopies(book2, 1);
+        saveBookWithCopies(book3, 1);
         memberRepository.save(member1);
 
-        Loan loan1 = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
-        Loan loan2 = new Loan("222", "A-1", LOAN_DATE, DUE_DATE);
-        Loan loan3 = new Loan("333", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan1 = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan2 = new Loan("222-1", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan3 = new Loan("333-1", "A-1", LOAN_DATE, DUE_DATE);
 
         loan1.makeReturn(DUE_DATE.plusDays(10));
         loan2.makeReturn(DUE_DATE.minusDays(5));
@@ -817,12 +820,15 @@ public class LibraryServiceTest {
 
     @Test
     void getTotalOverdueFees_whenOtherMemberHasFees_doesNotCountThem() {
+        saveBookWithCopies(book1, 1);
+        saveBookWithCopies(book2, 1);
+        saveBookWithCopies(book3, 1);
         memberRepository.save(member1);
         memberRepository.save(member2);
 
-        Loan loan1 = new Loan("111", "A-1", LOAN_DATE, DUE_DATE);
-        Loan loan2 = new Loan("222", "A-2", LOAN_DATE, DUE_DATE);
-        Loan loan3 = new Loan("333", "A-2", LOAN_DATE, DUE_DATE);
+        Loan loan1 = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+        Loan loan2 = new Loan("222-1", "A-2", LOAN_DATE, DUE_DATE);
+        Loan loan3 = new Loan("333-1", "A-2", LOAN_DATE, DUE_DATE);
 
         loan1.makeReturn(DUE_DATE.minusDays(2));
         loan2.makeReturn(DUE_DATE.plusDays(5));
