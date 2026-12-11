@@ -942,4 +942,44 @@ public class LibraryServiceTest {
     void getAvailableCopiesCount_whenBookNotFound_throwsBookNotFoundException() {
         assertThrows(BookNotFoundException.class, () -> libraryService.getAvailableCopiesCount("999"));
     }
+
+    @Test
+    void isCopyAvailable_whenCopyIsFree_returnsTrue() {
+        saveBookWithCopies(book1, 1);
+
+        assertTrue(libraryService.isCopyAvailable("111-1"));
+    }
+
+    @Test
+    void isCopyAvailable_whenCopyIsBorrowed_returnsFalse() {
+        saveBookWithCopies(book1, 1);
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
+
+        assertFalse(libraryService.isCopyAvailable("111-1"));
+    }
+
+    @Test
+    void isCopyAvailable_whenOtherCopyOfSameBookIsBorrowed_returnsTrue() {
+        saveBookWithCopies(book1, 2);
+        loanRepository.save(new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE));
+
+        assertTrue(libraryService.isCopyAvailable("111-2"));
+    }
+
+    @Test
+    void isCopyAvailable_whenCopyIsReturned_returnsTrue() {
+        saveBookWithCopies(book1, 1);
+        Loan loan = new Loan("111-1", "A-1", LOAN_DATE, DUE_DATE);
+        loan.makeReturn(DUE_DATE.minusDays(2));
+        loanRepository.save(loan);
+
+        assertTrue(libraryService.isCopyAvailable("111-1"));
+    }
+
+    @Test
+    void isCopyAvailable_whenCopyNotFound_throwsCopyNotFoundException() {
+        saveBookWithCopies(book1, 1);
+
+        assertThrows(CopyNotFoundException.class, () -> libraryService.isCopyAvailable("111-2"));
+    }
 }

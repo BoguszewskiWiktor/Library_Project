@@ -234,6 +234,10 @@ public class LibraryService {
         return count;
     }
 
+    public boolean isCopyAvailable(String copyId) {
+        return isFree(findCopy(copyId));
+    }
+
     private List<BookCopy> createCopies(String isbn, int firstNumber, int count) {
         List<BookCopy> created = new ArrayList<>();
 
