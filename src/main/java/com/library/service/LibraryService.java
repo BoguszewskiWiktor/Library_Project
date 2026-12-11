@@ -123,15 +123,11 @@ public class LibraryService {
     }
 
     public Loan borrowBook(String isbn, String memberId) {
-        findBook(isbn);                 // throw BookNotFoundException
-        requireMemberExists(memberId);     // throw MemberNotFoundException
+        requireBookExists(isbn);
+        requireMemberExists(memberId);
 
         if (loanRepository.findActiveByMemberId(memberId).size() >= MAX_ACTIVE_LOANS_PER_MEMBER) {
             throw new LoanLimitExceededException(memberId);
-        }
-
-        if (loanRepository.findActiveByCopyId(isbn).isPresent()) {
-            throw new BookNotAvailableException(isbn);
         }
 
         BookCopy copy = findFreeCopy(isbn).orElseThrow(() -> new BookNotAvailableException(isbn));
