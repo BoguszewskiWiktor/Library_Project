@@ -2,12 +2,14 @@ package com.library.ui;
 
 import com.library.exception.LibraryException;
 import com.library.model.Book;
+import com.library.model.BookCopy;
 import com.library.model.Loan;
 import com.library.model.Member;
 import com.library.service.LibraryService;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.StringJoiner;
 
 public class ConsoleUI {
 
@@ -38,6 +40,8 @@ public class ConsoleUI {
                     case 8 -> showActiveLoansForMember();
                     case 9 -> showLoanHistoryForMember();
                     case 10 -> showOverdueLoans();
+                    case 11 -> System.out.println(addCopies());
+                    case 12 -> showCopiesOfABook();
                     case 0 -> running = false;
                     default -> System.out.println("Unknown option. Try again.");
                 }
@@ -60,6 +64,8 @@ public class ConsoleUI {
         System.out.println("8. Show member's active loans");
         System.out.println("9. Show member's loan history");
         System.out.println("10. Show overdue loans");
+        System.out.println("11. Add copies");
+        System.out.println("12. Show copies of a book");
         System.out.println("0. Exit");
     }
 
@@ -70,8 +76,8 @@ public class ConsoleUI {
         int publicationYear = consoleInput.readInteger("Please enter book publication year: ");
         Book book = new Book(isbn, title, author, publicationYear);
 
-        libraryService.addBook(book, 1);
-        return "Book added successfully!";
+        List<BookCopy> copies = libraryService.addBook(book, 1);
+        return "Book added with copy " + copies.getFirst().id();
     }
 
     private void listAllBooks() {
@@ -105,16 +111,17 @@ public class ConsoleUI {
         Loan loan = libraryService.borrowBook(isbn, memberId);
         Book book = libraryService.findBook(isbn);
 
-        return book.title() + " borrowed successfully! " + "Due date: " + loan.getDueDate();
+        return String.format("%s - %s, borrowed successfully! Due date: %s",
+                book.title(), loan.getCopyId(), loan.getDueDate());
     }
 
     private String returnBook() {
-        String isbn = consoleInput.readNonBlankString("Please enter the book ISBN: ");
-        Loan returned = libraryService.returnBook(isbn);
-        Book book = libraryService.findBook(isbn);
+        String copyId = consoleInput.readNonBlankString("Please enter the copy ID (e.g. 111-1): ");
+        Loan returned = libraryService.returnBook(copyId);
+        String title = libraryService.findBookByCopyId(copyId).title();
         BigDecimal overdueFee = libraryService.getOverdueFee(returned);
 
-        String message = String.format("%s has been returned successfully.", book.title());
+        String message = String.format("%s has been returned successfully.",title);
         if (overdueFee.compareTo(BigDecimal.ZERO) > 0) {
             return message += String.format(" Late fee: %s PLN.", overdueFee);
         }
@@ -122,7 +129,7 @@ public class ConsoleUI {
     }
 
     private void showActiveLoansForMember() {
-        String memberId = consoleInput.readNonBlankString("Please enter the member id: ");
+        String memberId = consoleInput.readNonBlankString("Please enter the member ID: ");
         displayLoans(libraryService.getActiveLoansForMember(memberId));
     }
 
@@ -138,6 +145,34 @@ public class ConsoleUI {
 
     private void showOverdueLoans() {
         displayLoans(libraryService.getOverdueLoans());
+    }
+
+    private String addCopies() {
+        String isbn = consoleInput.readNonBlankString("Please enter the book ISBN: ");
+        int count = consoleInput.readPositiveInteger("Please enter the number of copies to add: ");
+
+        List<BookCopy> created = libraryService.addCopies(isbn, count);
+        if (count == 1) {
+            return "Added " + created.size() + " copy: " + formatCopyIds(created);
+        } else {
+            return "Added " + created.size() + " copies: " + formatCopyIds(created);
+        }
+    }
+
+    private void showCopiesOfABook() {
+        String isbn = consoleInput.readNonBlankString("Please enter the book ISBN: ");
+        List<BookCopy> copies = libraryService.getCopiesForBook(isbn);
+
+        if (copies.isEmpty()) {
+            System.out.println("No copies found.");
+            return;
+        }
+
+        System.out.printf("Copies of book %s, ISBN: %s:%n", libraryService.findBook(isbn).title(), isbn);
+        for (BookCopy copy : copies) {
+            String status = libraryService.isCopyAvailable(copy.id()) ? "free" : "borrowed";
+            System.out.printf("%s - %s%n", copy.id(), status);
+        }
     }
 
     private void displayMembers(List<Member> allMembers) {
@@ -163,16 +198,16 @@ public class ConsoleUI {
         }
 
         for (Book book : books) {
-            boolean available = libraryService.isBookAvailable(book.isbn());
-            System.out.println(formatBook(book, available));
+            System.out.println(formatBook(book));
         }
     }
 
-    private String formatBook(Book book, boolean available) {
-        String status = available ? "Available" : "Not available";
+    private String formatBook(Book book) {
+        int available = libraryService.getAvailableCopiesCount(book.isbn());
+        int total = libraryService.getCopiesForBook(book.isbn()).size();
 
-        return String.format("%s by %s (%d), ISBN: %s - %s",
-                book.title(), book.author(), book.publicationYear(), book.isbn(), status);
+        return String.format("%s by %s (%d), ISBN: %s - %d/%d available.",
+                book.title(), book.author(), book.publicationYear(), book.isbn(), available, total);
     }
 
     private void displayLoans(List<Loan> loans) {
@@ -187,8 +222,10 @@ public class ConsoleUI {
     }
 
     private String formatLoan(Loan loan) {
-        String text = String.format("%s, ISBN: %s, MemberID: %s, Loan Date: %s, Due Date: %s",
-                libraryService.findBook(loan.getCopyId()).title(), loan.getCopyId(),
+        Book book = libraryService.findBookByCopyId(loan.getCopyId());
+
+        String text = String.format("%s (ISBN: %s), Copy ID: %s, MemberID: %s, Loan Date: %s, Due Date: %s",
+                book.title(), book.isbn(), loan.getCopyId(),
                 loan.getMemberId(), loan.getLoanDate(), loan.getDueDate());
 
         if (loan.getReturnDate() != null) {
@@ -200,5 +237,13 @@ public class ConsoleUI {
             text += String.format(", Late fee: %s PLN", fee);
         }
         return text;
+    }
+
+    private String formatCopyIds(List<BookCopy> copies) {
+        StringJoiner joiner = new StringJoiner(", ");
+        for (BookCopy copy : copies) {
+            joiner.add(copy.id());
+        }
+        return joiner.toString();
     }
 }
