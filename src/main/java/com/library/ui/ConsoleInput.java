@@ -51,4 +51,13 @@ public class ConsoleInput {
         }
     }
 
+    public int readPositiveInteger(String prompt) {
+        while (true) {
+            int value = readInteger(prompt);
+            if (value >= 1) {
+                return value;
+            }
+            System.out.println("Please enter a number greater than 0. Try again.");
+        }
+    }
 }
